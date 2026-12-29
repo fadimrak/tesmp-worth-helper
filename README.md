@@ -1,6 +1,6 @@
 # TeSMP Worth Helper
 
-TeSMP için Fabric istemci modu (Minecraft 26.4). Eşyanın üstüne gelince DEĞER satırının altında ihaledeki en ucuz ve siparişlerdeki en pahalı fiyatı gösterir:
+TeSMP için Fabric istemci modu (Minecraft 26.3 ve 26.4). Eşyanın üstüne gelince DEĞER satırının altında ihaledeki en ucuz ve siparişlerdeki en pahalı fiyatı gösterir:
 
 ```
 DEĞER: ~32$
@@ -25,14 +25,14 @@ Yürürken, kazarken, eşya kullanırken veya sandık açıkken bekler. Yalnızc
 
 ## Kurulum
 
-Fabric Loader 0.20.1+, Fabric API ve Java 25 gerekir. Derlenen jar'ı `mods` klasörüne koy.
+Fabric Loader 0.20.1+, Fabric API ve Java 25 gerekir. [Releases](https://github.com/fadimrak/tesmp-worth-helper/releases/latest) sayfasından oyun sürümüne uyan jar'ı indirip `mods` klasörüne koy: `mc26.3` ya da `mc26.4`.
 
 ## Derleme
 
-`derle.sh` Linux'ta, Modrinth App'in kurduğu 26.4 dosyalarıyla derler, denemeleri çalıştırır ve jar'ı üretir:
+`derle.sh` Linux'ta, Modrinth App'in kurduğu oyun dosyalarıyla (Fabric Loader 0.20.1) derler, denemeleri çalıştırır ve jar'ı üretir:
 
 ```bash
-bash derle.sh
+bash derle.sh 26.4   # ya da 26.3
 ```
 
 JDK yoksa Eclipse derleyicisiyle: `ECJ=/yol/ecj.jar bash derle.sh`
