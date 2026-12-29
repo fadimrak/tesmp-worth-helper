@@ -21,8 +21,6 @@ Yürürken, kazarken, eşya kullanırken veya sandık açıkken bekler. Yalnızc
 
 **F10** otomatik taramayı açıp kapatır.
 
-> Bu mod kendiliğinden komut yollar ve menüde sayfa çevirir. Kullanmadan önce TeSMP yetkililerinden izin al.
-
 ## Kurulum
 
 Fabric Loader 0.20.1+, Fabric API ve Java 25 gerekir. [Releases](https://github.com/fadimrak/tesmp-worth-helper/releases/latest) sayfasından oyun sürümüne uyan jar'ı indirip `mods` klasörüne koy: `mc26.3` ya da `mc26.4`.
