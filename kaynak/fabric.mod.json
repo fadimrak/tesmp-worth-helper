@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tesmp-fiyat",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "name": "TeSMP Fiyat",
   "description": "Eşyanın üstüne gelince ihaledeki en ucuz ve siparişlerdeki en pahalı fiyatı gösterir. Eşyalarını /ah ve /siparis'te arka planda kendiliğinden arar, boş kaldıkça listelerin tamamını gezer, F10 bunu açıp kapatır.",
   "authors": ["fadimrak"],

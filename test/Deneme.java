@@ -105,6 +105,14 @@ final class Deneme {
         Tarayici.sec(t, z0 + 5 * dk + 1); esit("AH null true", is());
         Tarayici.sec(t, z0 + 5 * dk + 2); esit("AH redstone false", is());
 
+        // Gizli menünün sesi: tarama sürerken ve hemen ardından susar, başka ses ve gerçek sandık susmaz
+        Tarayici.tur = Tur.AH; esit(true, Tarayici.taramaSesi("item.book.page_turn", z0)); esit(true, Tarayici.taramaSesi("block.chest.open", z0)); esit(false, Tarayici.taramaSesi("entity.player.levelup", z0));
+        Tarayici.tur = null; Tarayici.sessiz = z0 + 1000; esit(true, Tarayici.taramaSesi("block.chest.close", z0 + 999)); esit(false, Tarayici.taramaSesi("block.chest.close", z0 + 1000));
+        Tarayici.komut(); esit(false, Tarayici.taramaSesi("block.chest.open", z0)); // oyuncu kendi /ah yazdı
+        var yer = new net.minecraft.world.phys.Vec3(-10.5, 64, 7.5);
+        esit(true, Tarayici.bloktan(-12.5, 64.5, 7.5, yer)); esit(true, Tarayici.bloktan(-12, 64.5, 7.5, yer)); // tek, çift sandık
+        esit(false, Tarayici.bloktan(-10.5, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.375, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.5, 64.5, 7.5, yer.add(0, 0.5, 0))); // blok ortasında, yürürken, basamak üstünde duran oyuncu
+
         // Eşya ayrımı
         var buyuler = kayitlar.lookupOrThrow(Registries.ENCHANTMENT);
         ItemStack k1 = new ItemStack(Items.ENCHANTED_BOOK), k2 = new ItemStack(Items.ENCHANTED_BOOK);

@@ -13,6 +13,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import xyz.fadimrak.fiyat.Fiyatlar.Tur;
 
 /**
@@ -27,6 +28,7 @@ public final class Tarayici {
     private static final long UNUT = 10 * 60_000L;           // bu kadar süredir görülmeyen eşya aranmaz
     private static final Map<Tur, Long> TAM = Map.of(Tur.AH, 10 * 60_000L, Tur.ORDER, 3 * 60_000L); // bütün liste: 85 ve 21 sayfa
     private static final long KOMUT_ARASI = 2_000L, TAM_KESILDI = 60_000L, ACILMADI = 5 * 60_000L, CEVAP = 5_000L;
+    private static final long SES = 1_000L;                  // menü kapandıktan sonra sesi bu kadar gecikebilir
 
     private record Istek(String ad, long t) {}
 
@@ -43,6 +45,7 @@ public final class Tarayici {
     private static int sayfa, bekle, cevapsiz;
     private static boolean okundu, eksiksiz, gonderiyor;
     private static long son, sonraki, yeniSonraki;
+    static long sessiz;                              // tarama bitse de menü sesleri bu ana kadar susturulur
 
     private Tarayici() {}
 
@@ -139,7 +142,11 @@ public final class Tarayici {
         return mc.player.input.getMoveVector().lengthSquared() > 0 || mc.player.input.keyPresses.jump() || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown();
     }
 
-    static void komut() { if (tur != null && !gonderiyor) birak(Minecraft.getInstance()); }
+    static void komut() {
+        if (gonderiyor) return;
+        if (tur != null) birak(Minecraft.getInstance());
+        sessiz = 0; // oyuncunun kendi açtığı menü sesli olsun
+    }
 
     /** Oyuncu araya girdi: arama az sonra yinelenir, bütün liste biraz bekler ki sıra ötekine de gelsin. */
     static void birak(Minecraft mc) {
@@ -160,8 +167,23 @@ public final class Tarayici {
             mc.player.connection.send(new ServerboundContainerClosePacket(menu.containerId));
             mc.player.containerMenu = mc.player.inventoryMenu;
         }
+        if (tur != null) sessiz = System.currentTimeMillis() + SES;
         tur = null; menu = null;
         sonraki = System.currentTimeMillis() + sure;
+    }
+
+    /** Ses paketi gelince mixin sorar: bu, gizli menünün sesi mi? Paket önce ağ iş parçacığına uğrar, karar oyununkinde verilir. */
+    public static boolean sustur(String ses, boolean menuden) {
+        return menuden && Minecraft.getInstance().isSameThread() && taramaSesi(ses, System.currentTimeMillis());
+    }
+
+    static boolean taramaSesi(String ses, long simdi) {
+        return (tur != null || simdi < sessiz) && (ses.contains("page_turn") || ses.contains("chest") || ses.contains("barrel"));
+    }
+
+    /** Gerçek sandığın sesi blok ortasından (çift sandıkta iki bloğun arasından) gelir, menününki oyuncunun durduğu yerden. */
+    public static boolean bloktan(double x, double y, double z, Vec3 oyuncu) {
+        return x * 2 % 1 == 0 && z * 2 % 1 == 0 && Math.abs(y % 1) == 0.5 && oyuncu.distanceToSqr(x, y, z) > 0.1;
     }
 
     /** Sunucu menü açınca mixin sorar: bu, taramanın beklediği menüyse ekrana verilmez. */
