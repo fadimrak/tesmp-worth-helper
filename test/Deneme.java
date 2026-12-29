@@ -109,6 +109,11 @@ final class Deneme {
         Tarayici.tur = Tur.AH; esit(true, Tarayici.taramaSesi("item.book.page_turn", z0)); esit(true, Tarayici.taramaSesi("block.chest.open", z0)); esit(false, Tarayici.taramaSesi("entity.player.levelup", z0));
         Tarayici.tur = null; Tarayici.sessiz = z0 + 1000; esit(true, Tarayici.taramaSesi("block.chest.close", z0 + 999)); esit(false, Tarayici.taramaSesi("block.chest.close", z0 + 1000));
         Tarayici.komut(); esit(false, Tarayici.taramaSesi("block.chest.open", z0)); // oyuncu kendi /ah yazdı
+        for (Tur o : new Tur[]{null, Tur.AH}) { // tarama boştayken de sürerken de oyuncunun menüsü beklenir
+            Tarayici.tur = o; Tarayici.sonraki = 0; long once = System.currentTimeMillis(); Tarayici.komut();
+            esit(null, Tarayici.tur); esit(true, Tarayici.sonraki >= once + 5000);
+        }
+        long uzak = System.currentTimeMillis() + 300_000; Tarayici.sonraki = uzak; Tarayici.komut(); esit(uzak, Tarayici.sonraki); // uzun beklemeyi kısaltmaz
         var yer = new net.minecraft.world.phys.Vec3(-10.5, 64, 7.5);
         esit(true, Tarayici.bloktan(-12.5, 64.5, 7.5, yer)); esit(true, Tarayici.bloktan(-12, 64.5, 7.5, yer)); // tek, çift sandık
         esit(false, Tarayici.bloktan(-10.5, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.375, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.5, 64.5, 7.5, yer.add(0, 0.5, 0))); // blok ortasında, yürürken, basamak üstünde duran oyuncu

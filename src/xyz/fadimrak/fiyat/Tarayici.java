@@ -44,7 +44,8 @@ public final class Tarayici {
     private static Fiyatlar gecici;
     private static int sayfa, bekle, cevapsiz;
     private static boolean okundu, eksiksiz, gonderiyor;
-    private static long son, sonraki, yeniSonraki;
+    private static long son, yeniSonraki;
+    static long sonraki;                             // yeni tarama bundan önce başlamaz
     static long sessiz;                              // tarama bitse de menü sesleri bu ana kadar susturulur
 
     private Tarayici() {}
@@ -59,6 +60,7 @@ public final class Tarayici {
     static void tik(Minecraft mc, Fiyatlar fiyatlar) {
         long simdi = System.currentTimeMillis();
         if (mc.player == null || !TesmpFiyat.tesmp()) { tur = null; menu = null; sonraki = simdi + 10_000; return; }
+        if (mc.options.keyUse.isDown()) oyuncuMenusu(simdi, SES); // sağ tıkladığı sandık yolda olabilir
         if (tur == null) {
             if (simdi >= sonraki && mc.gui.screen() == null && !mesgul(mc)) basla(mc, fiyatlar, simdi);
             return;
@@ -146,7 +148,11 @@ public final class Tarayici {
         if (gonderiyor) return;
         if (tur != null) birak(Minecraft.getInstance());
         sessiz = 0; // oyuncunun kendi açtığı menü sesli olsun
+        oyuncuMenusu(System.currentTimeMillis(), CEVAP);
     }
+
+    /** Oyuncunun açtığı menü gelene kadar tarama başlamaz, yoksa o menüyü kapatır ya da kendisininki sanıp gizler. */
+    private static void oyuncuMenusu(long simdi, long sure) { sonraki = Math.max(sonraki, simdi + sure); }
 
     /** Oyuncu araya girdi: arama az sonra yinelenir, bütün liste biraz bekler ki sıra ötekine de gelsin. */
     static void birak(Minecraft mc) {
