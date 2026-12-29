@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "tesmp-fiyat",
+  "version": "1.3.1",
+  "name": "TeSMP Fiyat",
+  "description": "Eşyanın üstüne gelince ihaledeki en ucuz ve siparişlerdeki en pahalı fiyatı gösterir. Eşyalarını /ah ve /siparis'te arka planda kendiliğinden arar, boş kaldıkça listelerin tamamını gezer, F10 bunu açıp kapatır.",
+  "authors": ["fadimrak"],
+  "environment": "client",
+  "entrypoints": { "client": ["xyz.fadimrak.fiyat.TesmpFiyat"] },
+  "mixins": ["tesmp-fiyat.mixins.json"],
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~26.4", "java": ">=25", "fabric-api": "*" }
+}

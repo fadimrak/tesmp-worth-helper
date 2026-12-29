@@ -1,0 +1,126 @@
+package xyz.fadimrak.fiyat;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.*;
+import net.minecraft.world.item.component.*;
+import net.minecraft.world.item.enchantment.*;
+import xyz.fadimrak.fiyat.Fiyatlar.Tur;
+
+/** Oyunu açmadan gerçek eşya sınıflarıyla dener. derle.sh çalıştırır, jar'a girmez. */
+final class Deneme {
+    static int gecen;
+    static void esit(Object beklenen, Object olan) {
+        if (!Objects.equals(beklenen, olan)) throw new AssertionError("beklenen " + beklenen + ", olan " + olan);
+        gecen++;
+    }
+    static String is() { return Tarayici.tur + " " + Tarayici.aranan + " " + Tarayici.ilkSayfa; }
+    static ItemStack esya(Item tur, int adet, String... yazi) {
+        ItemStack e = new ItemStack(tur, adet);
+        e.set(DataComponents.LORE, new ItemLore(Arrays.stream(yazi).map(y -> (Component) Component.literal(y)).toList()));
+        return e;
+    }
+
+    public static void main(String[] a) {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        var kayitlar = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(kayitlar).forEach(p -> p.apply());
+
+        esit("deger: ~32$", Fiyatlar.sade("§fᴅᴇɢᴇʀ: §a~32$"));
+        esit("siparis pazari", Fiyatlar.sade("\uf808\ue006SİPARİŞ PAZARI"));
+        esit(1042.0, Fiyatlar.sayi("1,042", null));
+        esit(6.9e6, Fiyatlar.sayi("6.9", "m"));
+        esit(0.5, Fiyatlar.sayi("0,5", null));
+        esit(1_250_000.0, Fiyatlar.sayi("1.250.000", null));
+
+        // Sunucunun DEĞER satırı ilan fiyatı sanılmamalı; ihale fiyatı yığına bölünmeli
+        esit(3.0, Fiyatlar.birim(Tur.AH, List.of("ᴅᴇɢᴇʀ: ~32$", "", "ꜰɪʏᴀᴛ: 192$", "Satıcı: x"), 64));
+        esit(5.0, Fiyatlar.birim(Tur.AH, List.of("Fiyat: 320$ (tanesi 5$)"), 64));
+        esit(1500.0, Fiyatlar.birim(Tur.AH, List.of("Fiyat: 1.5K$"), 1));
+        esit(90.0, Fiyatlar.birim(Tur.ORDER, List.of("Toplam: 9K$", "Teslim: 10/100", "Fiyat: 90$"), 64));
+        esit(90.0, Fiyatlar.birim(Tur.ORDER, List.of("Ödenen: 5$", "Adet fiyatı: $90"), 1));
+        esit(Double.NaN, Fiyatlar.birim(Tur.AH, List.of("ᴅᴇɢᴇʀ: ~32$", "Sayfa 1/8", "Adet: 64"), 64));
+
+        esit(Tur.AH, Fiyatlar.basliktan("\ue006İhale Evi")); esit(Tur.ORDER, Fiyatlar.basliktan("Siparişler")); esit(null, Fiyatlar.basliktan("Sandık"));
+        esit(true, Fiyatlar.listeDegil("Sipariş Deposu")); esit(false, Fiyatlar.listeDegil("Sipariş Pazarı"));
+        esit(Tur.AH, Fiyatlar.komuttan("ah elmas")); esit(null, Fiyatlar.komuttan("ah sell 50")); esit(Tur.ORDER, Fiyatlar.komuttan("siparis")); esit(null, Fiyatlar.komuttan("sell"));
+
+        // En ucuz / en pahalı, eskiyen fiyatın yenilenmesi
+        var f = new Fiyatlar(); String red = Fiyatlar.anahtar(new ItemStack(Items.REDSTONE));
+        for (int p : new int[]{128, 64, 192}) f.ilan(Tur.AH, esya(Items.REDSTONE, 64, "Fiyat: " + p + "$"), 1000);
+        for (int p : new int[]{2, 5, 3}) f.ilan(Tur.ORDER, esya(Items.REDSTONE, 1, "Fiyat: " + p + "$"), 1000);
+        esit(1.0, f.bul(Tur.AH, red, 1000).birim()); esit(5.0, f.bul(Tur.ORDER, red, 1000).birim());
+        f.ilan(Tur.AH, esya(Items.REDSTONE, 1, "Fiyat: 4$"), 2000 + Fiyatlar.ESKI);
+        esit(4.0, f.bul(Tur.AH, red, 2000 + Fiyatlar.ESKI).birim());
+        esit(null, f.bul(Tur.ORDER, red, 2000 + Fiyatlar.SIL));
+
+        // Yıpranmış alet kayda girmez
+        ItemStack kazma = esya(Items.DIAMOND_PICKAXE, 1, "Fiyat: 1$"); kazma.setDamageValue(100);
+        f.ilan(Tur.AH, kazma, 1000); esit(null, f.bul(Tur.AH, Fiyatlar.anahtar(new ItemStack(Items.DIAMOND_PICKAXE)), 1000));
+
+        // Sunucudan kaydedilen gerçek /ah sayfası
+        String ihale = "\uf808\ue006\uf804İhale evi 1/84\uf80b\ue009\uf80c\ue073\uf826İlan";
+        esit(Tur.AH, Fiyatlar.basliktan(ihale)); esit("ihale evi 1/84", Fiyatlar.asilBaslik(ihale));
+        esit(false, Fiyatlar.listeDegil("\uf808Siparişler 1/9\uf80b\ue009Sipariş ver")); esit(true, Fiyatlar.listeDegil("\uf808Sipariş ver\uf80b"));
+        esit(10.93, Fiyatlar.birim(Tur.AH, List.of("", "───────────────", "Fiyat: 700$", "Tanesi: 10.93$ (64 adet)", "Satıcı: x", "Kalan süre: 1g 23s", "", "Satın almak için sol tıkla."), 64));
+        esit(4000.0, Fiyatlar.birim(Tur.AH, List.of("Fiyat: 4,000$", "Tanesi: 4,000$ (1 adet)"), 1));
+
+        // Sayfa çevirme: yalnız son sıradaki düğme, ilan adı "Sonraki sayfa" olsa bile değil
+        var s = new java.util.ArrayList<>(java.util.Collections.nCopies(54, ItemStack.EMPTY));
+        esit(0, Fiyatlar.sayfa(s));
+        ItemStack ileri = esya(Items.ARROW, 1, "Sayfa 2/84"), geri = esya(Items.ARROW, 1, "Sayfa 83/84"), kat = esya(Items.CHEST, 1, "» Tümü", "  Bloklar");
+        ileri.set(DataComponents.CUSTOM_NAME, Component.literal("Sonraki sayfa")); geri.set(DataComponents.CUSTOM_NAME, Component.literal("Önceki sayfa")); kat.set(DataComponents.CUSTOM_NAME, Component.literal("Kategori"));
+        s.set(3, ileri); esit(-1, Fiyatlar.sonrakiYeri(s)); esit(1, Fiyatlar.sayfa(s));
+        s.set(52, ileri); esit(52, Fiyatlar.sonrakiYeri(s)); esit(1, Fiyatlar.sayfa(s));
+        ItemStack sahte = esya(Items.ARROW, 1, "Fiyat: 5$"); sahte.set(DataComponents.CUSTOM_NAME, Component.literal("Sonraki sayfa"));
+        s.set(52, sahte); esit(-1, Fiyatlar.sonrakiYeri(s));
+        s.set(52, ItemStack.EMPTY); s.set(45, geri); esit(84, Fiyatlar.sayfa(s)); esit(-1, Fiyatlar.sonrakiYeri(s));
+        s.set(46, kat); esit(true, Fiyatlar.kategoriTumu(s));
+        kat.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("  Tümü"), Component.literal("» Bloklar")))); esit(false, Fiyatlar.kategoriTumu(s));
+
+        // Aramada bulunmayan eşyanın eski fiyatı silinir, "yok" diye bilinir
+        var g = new Fiyatlar(); g.gor(Tur.AH, "x", 5, 1000); esit(0L, g.gorulme(Tur.AH, "x"));
+        g.aramaBitti(Tur.AH, "x", new Fiyatlar.Kayit(9, 2000), 2000); esit(9.0, g.bul(Tur.AH, "x", 2000).birim()); esit(2000L, g.gorulme(Tur.AH, "x"));
+        g.aramaBitti(Tur.AH, "x", null, 3000); esit(null, g.bul(Tur.AH, "x", 3000)); esit(0L, g.gorulme(Tur.ORDER, "x"));
+        esit(false, Fiyatlar.aramaVar(s)); ItemStack ara = new ItemStack(Items.OAK_SIGN); ara.set(DataComponents.CUSTOM_NAME, Component.literal("Arama: redstone")); s.set(47, ara); esit(true, Fiyatlar.aramaVar(s));
+
+        // Tarama sırası: bütün order (3 dk) → en yeni ilanlar (1 dk) → bakılmamış eşya → bütün ihale (10 dk) → eskiyen eşya (5 dk)
+        long z0 = System.currentTimeMillis(), dk = 60_000; var t = new Fiyatlar(); Tarayici.iste(new ItemStack(Items.REDSTONE));
+        Tarayici.sec(t, z0); esit("ORDER null false", is()); t.tam.put(Tur.ORDER, z0); Tarayici.tamSonraki.put(Tur.ORDER, z0 + 3 * dk);
+        Tarayici.sec(t, z0); esit("AH redstone false", is()); t.aramaBitti(Tur.AH, "redstone", null, z0); // order'da ayrıca aranmaz
+        Tarayici.sec(t, z0); esit("AH null false", is()); t.tam.put(Tur.AH, z0); Tarayici.tamSonraki.put(Tur.AH, z0 + 10 * dk);
+        Tarayici.sec(t, z0 + 1); esit("null null false", is());
+        Tarayici.sec(t, z0 + dk); esit("AH null true", is());
+        Tarayici.sec(t, z0 + dk + 1); esit("null null false", is());
+        Tarayici.sec(t, z0 + 3 * dk); esit("ORDER null false", is()); Tarayici.tamSonraki.put(Tur.ORDER, z0 + 4 * dk); // yarıda kesildi: 1 dk bekler
+        Tarayici.sec(t, z0 + 3 * dk); esit("AH null true", is());
+        Tarayici.sec(t, z0 + 4 * dk); esit("ORDER null false", is()); t.tam.put(Tur.ORDER, z0 + 4 * dk); Tarayici.tamSonraki.put(Tur.ORDER, z0 + 7 * dk);
+        Tarayici.sec(t, z0 + 5 * dk + 1); esit("AH null true", is());
+        Tarayici.sec(t, z0 + 5 * dk + 2); esit("AH redstone false", is());
+
+        // Eşya ayrımı
+        var buyuler = kayitlar.lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack k1 = new ItemStack(Items.ENCHANTED_BOOK), k2 = new ItemStack(Items.ENCHANTED_BOOK);
+        for (var x : List.of(k1, k2)) { var m = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY); m.set(buyuler.getOrThrow(x == k1 ? Enchantments.MENDING : Enchantments.UNBREAKING), 1); x.set(DataComponents.STORED_ENCHANTMENTS, m.toImmutable()); }
+        esit("enchanted_book[minecraft:mending=1]", Fiyatlar.anahtar(k1)); esit(false, Fiyatlar.anahtar(k1).equals(Fiyatlar.anahtar(k2)));
+        esit("potion|minecraft:strength", Fiyatlar.anahtar(PotionContents.createItemStack(Items.POTION, Potions.STRENGTH)));
+        ItemStack siparis = k1.copy(); siparis.set(DataComponents.CUSTOM_NAME, Component.literal("Onarım x3,000").withStyle(ChatFormatting.AQUA)); esit(Fiyatlar.anahtar(k1), Fiyatlar.anahtar(siparis));
+        ItemStack sp = new ItemStack(Items.SPAWNER), sp5 = new ItemStack(Items.SPAWNER); sp.set(DataComponents.CUSTOM_NAME, Component.literal("İskelet Spawner")); sp5.set(DataComponents.CUSTOM_NAME, Component.literal("İskelet Spawner x5")); esit(Fiyatlar.anahtar(sp), Fiyatlar.anahtar(sp5));
+        esit(3.0, Fiyatlar.birim(Tur.ORDER, List.of("Alıcı: x", "Tanesi: 3$", "Teslim edilen: 733/3,000", "Kalan süre: 2g 23s", "", "Teslim etmek için tıkla."), 64));
+        ItemStack ors = new ItemStack(Items.DIAMOND); ors.set(DataComponents.CUSTOM_NAME, Component.literal("canım elmasım")); esit("diamond", Fiyatlar.anahtar(ors));
+        ItemStack menu = new ItemStack(Items.DIAMOND); menu.set(DataComponents.CUSTOM_NAME, Component.literal(menu.getItemName().getString() + " x64").withStyle(ChatFormatting.AQUA)); esit("diamond", Fiyatlar.anahtar(menu));
+        ItemStack shard = new ItemStack(Items.DIAMOND_PICKAXE); shard.set(DataComponents.CUSTOM_NAME, Component.literal("Shard Kazması").withStyle(ChatFormatting.GOLD)); esit("diamond_pickaxe|shard kazmasi", Fiyatlar.anahtar(shard));
+        ItemStack kutu = new ItemStack(Items.SHULKER_BOX); esit("shulker_box", Fiyatlar.anahtar(kutu));
+        kutu.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND)))); esit(null, Fiyatlar.anahtar(kutu));
+
+        esit("0.5$", Fiyatlar.yaz(0.5)); esit("100$", Fiyatlar.yaz(100)); esit("1,250$", Fiyatlar.yaz(1250)); esit("15.3K$", Fiyatlar.yaz(15300)); esit("2M$", Fiyatlar.yaz(2e6)); esit("10K$", Fiyatlar.yaz(10000)); esit("0.025$", Fiyatlar.yaz(0.025)); esit("20$", Fiyatlar.yaz(20));
+        System.out.println(gecen + " deneme geçti");
+    }
+}

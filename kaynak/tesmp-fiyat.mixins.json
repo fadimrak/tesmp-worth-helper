@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "xyz.fadimrak.fiyat.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MenuScreensMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
