@@ -67,6 +67,9 @@ final class Fiyatlar {
         return Normalizer.normalize(b, Normalizer.Form.NFKD).replaceAll("\\p{M}", "").replace('ı', 'i').strip();
     }
 
+    /** Komuta yazılacak eşya adı. Renk kodu (§) içeren komutu sunucu kabul etmez, oyuncuyu atabilir. */
+    static String ad(String s) { return s.replaceAll("§.", "").replaceAll("[\\p{C}§]", "").strip(); }
+
     private static final Pattern PARA = Pattern.compile("(\\$)?\\s*(\\d[\\d.,]*)\\s*(k|m|b)?(?![a-z])\\s*(\\$)?");
     private static final Pattern BIRIM = Pattern.compile("birim|tane|adet|her biri|/ ?ad");
     private static final Pattern ETIKET = Pattern.compile("fiyat|ucret|bedel");

@@ -27,7 +27,7 @@ final class Deneme {
         return e;
     }
 
-    public static void main(String[] a) {
+    public static void main(String[] a) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
         var kayitlar = net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
@@ -108,15 +108,29 @@ final class Deneme {
         // Gizli menünün sesi: tarama sürerken ve hemen ardından susar, başka ses ve gerçek sandık susmaz
         Tarayici.tur = Tur.AH; esit(true, Tarayici.taramaSesi("item.book.page_turn", z0)); esit(true, Tarayici.taramaSesi("block.chest.open", z0)); esit(false, Tarayici.taramaSesi("entity.player.levelup", z0));
         Tarayici.tur = null; Tarayici.sessiz = z0 + 1000; esit(true, Tarayici.taramaSesi("block.chest.close", z0 + 999)); esit(false, Tarayici.taramaSesi("block.chest.close", z0 + 1000));
-        Tarayici.komut(); esit(false, Tarayici.taramaSesi("block.chest.open", z0)); // oyuncu kendi /ah yazdı
+        Tarayici.komut("ah"); esit(false, Tarayici.taramaSesi("block.chest.open", z0)); // oyuncu kendi /ah yazdı
         for (Tur o : new Tur[]{null, Tur.AH}) { // tarama boştayken de sürerken de oyuncunun menüsü beklenir
-            Tarayici.tur = o; Tarayici.sonraki = 0; long once = System.currentTimeMillis(); Tarayici.komut();
+            Tarayici.tur = o; Tarayici.sonraki = 0; long once = System.currentTimeMillis(); Tarayici.komut("ah");
             esit(null, Tarayici.tur); esit(true, Tarayici.sonraki >= once + 5000);
         }
-        long uzak = System.currentTimeMillis() + 300_000; Tarayici.sonraki = uzak; Tarayici.komut(); esit(uzak, Tarayici.sonraki); // uzun beklemeyi kısaltmaz
+        long uzak = System.currentTimeMillis() + 300_000; Tarayici.sonraki = uzak; Tarayici.komut("ah"); esit(uzak, Tarayici.sonraki); // uzun beklemeyi kısaltmaz
+        // Menü yoldayken /tpa yazılırsa geç gelen /ah gizlenir, oyuncunun kendi /ah'ı ve başka liste gizlenmez
+        for (String k : List.of("tpa biri", "ah", "ah sell 50", "siparis")) for (boolean yolda : new boolean[]{true, false}) {
+            Tarayici.gec = null; Tarayici.tur = Tur.AH; Tarayici.yolda = yolda; Tarayici.komut(k); long s1 = System.currentTimeMillis();
+            esit(yolda && !k.equals("ah"), Tarayici.gecikti(Tur.AH, s1)); esit(false, Tarayici.gecikti(Tur.ORDER, s1)); esit(false, Tarayici.gecikti(null, s1)); esit(false, Tarayici.gecikti(Tur.AH, s1 + 5001));
+        }
+        Tarayici.gec = null;
+        esit("Ateş Kılıcı", Fiyatlar.ad("§x§f§fAteş§r Kılıcı \uf808§")); esit("Rüzgâr Patlaması", Fiyatlar.ad("Rüzgâr Patlaması")); esit("", Fiyatlar.ad("§c\ue006"));
         var yer = new net.minecraft.world.phys.Vec3(-10.5, 64, 7.5);
         esit(true, Tarayici.bloktan(-12.5, 64.5, 7.5, yer)); esit(true, Tarayici.bloktan(-12, 64.5, 7.5, yer)); // tek, çift sandık
         esit(false, Tarayici.bloktan(-10.5, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.375, 64, 7.5, yer)); esit(false, Tarayici.bloktan(-10.5, 64.5, 7.5, yer.add(0, 0.5, 0))); // blok ortasında, yürürken, basamak üstünde duran oyuncu
+
+        // Dosya arka planda, sırayla yazılır: son yazılan kalır, geçici dosya kalmaz
+        var klasor = java.nio.file.Files.createTempDirectory("tesmp"); var hedef = klasor.resolve("a.json"); java.util.concurrent.Future<?> sonYazma = null;
+        for (int i = 0; i <= 50; i++) sonYazma = Dosya.yaz(hedef, "ş" + i);
+        sonYazma.get(); esit("ş50", java.nio.file.Files.readString(hedef));
+        try (var l = java.nio.file.Files.list(klasor)) { esit(1L, l.count()); }
+        java.nio.file.Files.delete(hedef); java.nio.file.Files.delete(klasor);
 
         // Eşya ayrımı
         var buyuler = kayitlar.lookupOrThrow(Registries.ENCHANTMENT);

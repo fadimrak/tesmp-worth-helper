@@ -10,6 +10,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.InteractionResult;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
@@ -57,10 +60,13 @@ public final class TesmpFiyat implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (tus.consumeClick()) degistir(mc);
+            Tarayici.artik(mc, false);
             if (acik) Tarayici.tik(mc, fiyatlar);
             bak(mc);
         });
-        ClientSendMessageEvents.COMMAND.register(k -> { komutTuru = Fiyatlar.komuttan(k); komutZamani = System.currentTimeMillis(); Tarayici.komut(); });
+        ClientSendMessageEvents.COMMAND.register(k -> { komutTuru = Fiyatlar.komuttan(k); komutZamani = System.currentTimeMillis(); Tarayici.komut(k); });
+        UseBlockCallback.EVENT.register((o, d, el, yer) -> { if (d.isClientSide()) Tarayici.kullandi(); return InteractionResult.PASS; });
+        UseEntityCallback.EVENT.register((o, d, el, v, yer) -> { if (d.isClientSide()) Tarayici.kullandi(); return InteractionResult.PASS; });
         ItemTooltipCallback.EVENT.register((e, ctx, bayrak, satirlar) -> ekle(e, satirlar));
     }
 
@@ -111,7 +117,7 @@ public final class TesmpFiyat implements ClientModInitializer {
             double d = Fiyatlar.birim(tur, Fiyatlar.yazi(e), e.getCount());
             l.add(Map.of("ad", e.getHoverName().getString(), "adet", e.getCount(), "anahtar", String.valueOf(Fiyatlar.anahtar(e)), "yazi", Fiyatlar.yazi(e), "birim", String.valueOf(d)));
         }
-        yaz(KLASOR.resolve("tesmp-fiyat-son-" + tur.name().toLowerCase(java.util.Locale.ROOT) + ".json"), Map.of("baslik", baslik, "okunan", okunan, "esya", l));
+        Dosya.yaz(KLASOR.resolve("tesmp-fiyat-son-" + tur.name().toLowerCase(java.util.Locale.ROOT) + ".json"), GSON.toJson(Map.of("baslik", baslik, "okunan", okunan, "esya", l)));
     }
 
     // ---- Açıklama ----
@@ -152,10 +158,5 @@ public final class TesmpFiyat implements ClientModInitializer {
         }
     }
 
-    static void kaydet() { yaz(DOSYA, fiyatlar.kayit); }
-
-    private static void yaz(Path dosya, Object o) {
-        try { Files.writeString(dosya, GSON.toJson(o)); }
-        catch (IOException e) { System.err.println("[tesmp-fiyat] yazılamadı: " + e); }
-    }
+    static void kaydet() { Dosya.yaz(DOSYA, GSON.toJson(fiyatlar.kayit)); } // metne burada çevrilir: liste yazılırken değişemez
 }

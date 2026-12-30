@@ -4,7 +4,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -13,6 +15,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import xyz.fadimrak.fiyat.Fiyatlar.Tur;
 
@@ -29,6 +32,8 @@ public final class Tarayici {
     private static final Map<Tur, Long> TAM = Map.of(Tur.AH, 10 * 60_000L, Tur.ORDER, 3 * 60_000L); // bütün liste: 85 ve 21 sayfa
     private static final long KOMUT_ARASI = 2_000L, TAM_KESILDI = 60_000L, ACILMADI = 5 * 60_000L, CEVAP = 5_000L;
     private static final long SES = 1_000L;                  // menü kapandıktan sonra sesi bu kadar gecikebilir
+    private static final long KULLANIM = 1_000L, BAKIS = 3_000L; // sağ tıkladığı ya da az önce bakmaya başladığı sandık açılabilir
+    private static final long ARTIK = 500L;                  // geç gelen menünün ardından oyuncununki gelebilir
 
     private record Istek(String ad, long t) {}
 
@@ -46,6 +51,12 @@ public final class Tarayici {
     private static boolean okundu, eksiksiz, gonderiyor;
     private static long son, yeniSonraki;
     static long sonraki;                             // yeni tarama bundan önce başlamaz
+    static boolean yolda;                            // sunucudan menü bekleniyor
+    static Tur gec;                                  // vazgeçilen taramanın hâlâ gelebilecek menüsü
+    static long gecSon;
+    private static AbstractContainerMenu atik;       // geç gelip gizlenen, sunucuda kapatılacak menü
+    private static long atikSon, kullandi, bakis;
+    private static BlockPos bakilan;                 // oyuncunun baktığı sandık vb.
     static long sessiz;                              // tarama bitse de menü sesleri bu ana kadar susturulur
 
     private Tarayici() {}
@@ -54,13 +65,16 @@ public final class Tarayici {
     static void iste(ItemStack e) {
         String a = Fiyatlar.anahtar(e);
         if (a != null && !e.is(Items.ENCHANTED_BOOK)) // kitap büyüsüyle aranamıyor, bütün liste taramasından gelir
-            istenen.put(a, new Istek(e.getItemName().getString(), System.currentTimeMillis()));
+        {
+            String ad = Fiyatlar.ad(e.getItemName().getString());
+            if (!ad.isEmpty()) istenen.put(a, new Istek(ad, System.currentTimeMillis()));
+        }
     }
 
     static void tik(Minecraft mc, Fiyatlar fiyatlar) {
         long simdi = System.currentTimeMillis();
-        if (mc.player == null || !TesmpFiyat.tesmp()) { tur = null; menu = null; sonraki = simdi + 10_000; return; }
-        if (mc.options.keyUse.isDown()) oyuncuMenusu(simdi, SES); // sağ tıkladığı sandık yolda olabilir
+        if (mc.player == null || !TesmpFiyat.tesmp()) { tur = null; menu = null; gec = null; yolda = false; sonraki = simdi + 10_000; return; }
+        izle(mc, simdi);
         if (tur == null) {
             if (simdi >= sonraki && mc.gui.screen() == null && !mesgul(mc)) basla(mc, fiyatlar, simdi);
             return;
@@ -79,7 +93,7 @@ public final class Tarayici {
             return;
         }
         if (!okundu) {
-            okundu = true;
+            okundu = true; yolda = false;
             cevapsiz = 0;
             bekle = SAYFA_TIK;
             eksiksiz &= Fiyatlar.kategoriTumu(esyalar) && Fiyatlar.aramaVar(esyalar) == (aranan != null);
@@ -92,7 +106,7 @@ public final class Tarayici {
         if (ilkSayfa) { TesmpFiyat.kaydet(); kapat(mc, KOMUT_ARASI); return; }
         int ok = Fiyatlar.sonrakiYeri(esyalar);
         if (ok >= 0) {
-            sayfa++; okundu = false; son = simdi + CEVAP;
+            sayfa++; okundu = false; yolda = true; son = simdi + CEVAP;
             mc.gameMode.handleContainerInput(menu.containerId, yerler.get(ok).index, 0, ContainerInput.PICKUP, mc.player);
             return;
         }
@@ -115,7 +129,7 @@ public final class Tarayici {
         if (tur == null) return;
         String ad = aranan == null ? "" : " " + istenen.get(aranan).ad;
         menu = null; gecici = new Fiyatlar(); sayfa = 1; okundu = false; eksiksiz = true; son = simdi + CEVAP;
-        gonderiyor = true;
+        gonderiyor = yolda = true;
         try { mc.player.connection.sendCommand((tur == Tur.AH ? "ah" : "siparis") + ad); } finally { gonderiyor = false; }
     }
 
@@ -139,20 +153,49 @@ public final class Tarayici {
         }
     }
 
-    /** Oyuncu yürürken, kazarken veya eşya kullanırken menüye tıklanmaz: normal oyunda da ikisi aynı anda olamaz. */
+    static void kullandi() { kullandi = System.currentTimeMillis(); }
+
+    private static void izle(Minecraft mc, long simdi) {
+        if (mc.options.keyUse.isDown()) kullandi = simdi;
+        BlockPos b = mc.hitResult instanceof BlockHitResult h && mc.player.level().getBlockEntity(h.getBlockPos()) != null ? h.getBlockPos() : null;
+        if (mc.gui.screen() != null || !Objects.equals(b, bakilan)) { bakilan = b; bakis = simdi; }
+    }
+
+    /**
+     * Oyuncu yürürken, kazarken veya eşya kullanırken menüye tıklanmaz: normal oyunda da ikisi aynı anda olamaz.
+     * Sandık açılırken de komut, tıklama ve kapatma yollanmaz: sunucu o sırada açık olan menüyü, yani sandığı kapatır.
+     */
     private static boolean mesgul(Minecraft mc) {
-        return mc.player.input.getMoveVector().lengthSquared() > 0 || mc.player.input.keyPresses.jump() || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown();
+        long simdi = System.currentTimeMillis();
+        return mc.player.input.getMoveVector().lengthSquared() > 0 || mc.player.input.keyPresses.jump() || mc.options.keyAttack.isDown()
+            || simdi < kullandi + KULLANIM || bakilan != null && simdi < bakis + BAKIS;
     }
 
-    static void komut() {
+    static void komut(String k) {
         if (gonderiyor) return;
-        if (tur != null) birak(Minecraft.getInstance());
-        sessiz = 0; // oyuncunun kendi açtığı menü sesli olsun
-        oyuncuMenusu(System.currentTimeMillis(), CEVAP);
+        var mc = Minecraft.getInstance();
+        if (tur != null) birak(mc);
+        artik(mc, true);
+        if (Fiyatlar.komuttan(k) == gec) gec = null; // aynı listeyi kendi istedi: geç gelen onunkinden ayırt edilemez, gösterilir
+        if (gec == null) sessiz = 0; // oyuncunun kendi açtığı menü sesli olsun
+        // Oyuncunun açtığı menü gelene kadar tarama başlamaz, yoksa o menüyü kapatır ya da kendisininki sanıp gizler
+        sonraki = Math.max(sonraki, System.currentTimeMillis() + CEVAP);
     }
 
-    /** Oyuncunun açtığı menü gelene kadar tarama başlamaz, yoksa o menüyü kapatır ya da kendisininki sanıp gizler. */
-    private static void oyuncuMenusu(long simdi, long sure) { sonraki = Math.max(sonraki, simdi + sure); }
+    /** Geç gelen menüyü sunucuda da kapatır. Kapatma paketi o an açık olan menüyü kapatır, bu yüzden oyuncununki yoldaysa beklenir. */
+    static void artik(Minecraft mc, boolean hemen) {
+        if (atik == null) return;
+        long simdi = System.currentTimeMillis();
+        if (mc.player == null || mc.player.containerMenu != atik) { atik = null; return; }
+        if (!hemen && !(mc.gui.screen() instanceof AbstractContainerScreen<?>) && (simdi < atikSon || simdi < kullandi + KULLANIM)) return;
+        menuKapat(mc, atik);
+        atik = null;
+    }
+
+    private static void menuKapat(Minecraft mc, AbstractContainerMenu m) {
+        mc.player.connection.send(new ServerboundContainerClosePacket(m.containerId));
+        mc.player.containerMenu = mc.player.inventoryMenu;
+    }
 
     /** Oyuncu araya girdi: arama az sonra yinelenir, bütün liste biraz bekler ki sıra ötekine de gelsin. */
     static void birak(Minecraft mc) {
@@ -169,12 +212,10 @@ public final class Tarayici {
     }
 
     private static void kapat(Minecraft mc, long sure) {
-        if (menu != null && mc.player != null && mc.player.containerMenu == menu) {
-            mc.player.connection.send(new ServerboundContainerClosePacket(menu.containerId));
-            mc.player.containerMenu = mc.player.inventoryMenu;
-        }
+        if (menu != null && mc.player != null && mc.player.containerMenu == menu) menuKapat(mc, menu);
         if (tur != null) sessiz = System.currentTimeMillis() + SES;
-        tur = null; menu = null;
+        if (tur != null && yolda) { gec = tur; gecSon = System.currentTimeMillis() + CEVAP; sure = Math.max(sure, CEVAP); }
+        tur = null; menu = null; yolda = false;
         sonraki = System.currentTimeMillis() + sure;
     }
 
@@ -192,12 +233,24 @@ public final class Tarayici {
         return x * 2 % 1 == 0 && z * 2 % 1 == 0 && Math.abs(y % 1) == 0.5 && oyuncu.distanceToSqr(x, y, z) > 0.1;
     }
 
-    /** Sunucu menü açınca mixin sorar: bu, taramanın beklediği menüyse ekrana verilmez. */
+    /** Tarama yarıda kesildi ama istediği menü yeni mi geliyor? */
+    static boolean gecikti(Tur t, long simdi) { return tur == null && t != null && t == gec && simdi < gecSon; }
+
+    /** Sunucu menü açınca mixin sorar: bu, taramanın istediği menüyse ekrana verilmez. */
     public static boolean al(MenuType<?> tip, Minecraft mc, int no, String yeniBaslik) {
-        if (tur == null || mc.player == null || Fiyatlar.basliktan(yeniBaslik) != tur) return false;
-        baslik = yeniBaslik;
-        menu = tip.create(no, mc.player.getInventory());
-        mc.player.containerMenu = menu;
+        if (mc.player == null) return false;
+        Tur t = Fiyatlar.basliktan(yeniBaslik);
+        long simdi = System.currentTimeMillis();
+        boolean gecikti = gecikti(t, simdi);
+        if (!gecikti && (tur == null || t != tur)) return false;
+        // Sunucu bu menüyü açarken oyuncunun sandığını kapattı: ekranda kalırsa içine eşya konmaz
+        var onceki = mc.player.containerMenu;
+        if (onceki != mc.player.inventoryMenu && onceki != menu && onceki != atik) mc.player.clientSideCloseContainer();
+        var yeni = tip.create(no, mc.player.getInventory());
+        mc.player.containerMenu = yeni;
+        yolda = false;
+        if (gecikti) { gec = null; atik = yeni; atikSon = simdi + ARTIK; sessiz = simdi + SES; }
+        else { menu = yeni; baslik = yeniBaslik; }
         return true;
     }
 }
