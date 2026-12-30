@@ -62,6 +62,18 @@ final class Deneme {
         esit(4.0, f.bul(Tur.AH, red, 2000 + Fiyatlar.ESKI).birim());
         esit(null, f.bul(Tur.ORDER, red, 2000 + Fiyatlar.SIL));
 
+        // Siparişin istediği adet: tutar yığının tamamı için yazılmaz, dolan sipariş sayılmaz
+        esit(2267, Fiyatlar.kalan(List.of("Alıcı: x", "Tanesi: 3$", "Teslim edilen: 733/3,000"))); esit(1500, Fiyatlar.kalan(List.of("ᴛᴇꜱʟɪᴍ ᴇᴅɪʟᴇɴ: 500/2K"))); esit(-1, Fiyatlar.kalan(List.of("Teslim edilen: 5/5"))); esit(0, Fiyatlar.kalan(List.of("Tanesi: 3$")));
+        var alim = new Fiyatlar(); String blok = Fiyatlar.anahtar(new ItemStack(Items.NETHERITE_BLOCK));
+        for (String[] x : new String[][]{{"36,000", "0/3"}, {"35,000", "0/12"}, {"36,000", "1/3"}, {"99,000", "4/4"}}) alim.ilan(Tur.ORDER, esya(Items.NETHERITE_BLOCK, 1, "Tanesi: " + x[0] + "$", "Teslim edilen: " + x[1]), 1000);
+        esit(new Fiyatlar.Kayit(36000, 1000, 3), alim.bul(Tur.ORDER, blok, 1000)); esit(3, alim.bul(Tur.ORDER, blok, 1000).gecerli(64)); esit(2, alim.bul(Tur.ORDER, blok, 1000).gecerli(2));
+        esit(64, new com.google.gson.Gson().fromJson("{\"birim\":5,\"t\":1}", Fiyatlar.Kayit.class).gecerli(64)); // 1.3.6'nın kayıt dosyası
+
+        // Yalnızca tesmp.net ve alt alan adları
+        for (String x : List.of("tesmp.net", "play.tesmp.net", "PLAY.TeSMP.net:25565", "tesmp.net.")) esit(true, Fiyatlar.tesmp(x));
+        for (String x : List.of("tesmp.net.example.org", "not-tesmp.net", "tesmp.net.example.org:25565", "example.org", "tesmpxnet", "")) esit(false, Fiyatlar.tesmp(x));
+        esit(false, Fiyatlar.simgeli("Sipariş sandığı")); esit(true, Fiyatlar.simgeli("\uf808Siparişler 1/20"));
+
         // Yıpranmış alet kayda girmez
         ItemStack kazma = esya(Items.DIAMOND_PICKAXE, 1, "Fiyat: 1$"); kazma.setDamageValue(100);
         f.ilan(Tur.AH, kazma, 1000); esit(null, f.bul(Tur.AH, Fiyatlar.anahtar(new ItemStack(Items.DIAMOND_PICKAXE)), 1000));
@@ -88,8 +100,8 @@ final class Deneme {
         kat.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("  Tümü"), Component.literal("» Bloklar")))); esit(false, Fiyatlar.kategoriTumu(s));
 
         // Aramada bulunmayan eşyanın eski fiyatı silinir, "yok" diye bilinir
-        var g = new Fiyatlar(); g.gor(Tur.AH, "x", 5, 1000); esit(0L, g.gorulme(Tur.AH, "x"));
-        g.aramaBitti(Tur.AH, "x", new Fiyatlar.Kayit(9, 2000), 2000); esit(9.0, g.bul(Tur.AH, "x", 2000).birim()); esit(2000L, g.gorulme(Tur.AH, "x"));
+        var g = new Fiyatlar(); g.gor(Tur.AH, "x", 5, 0, 1000); esit(0L, g.gorulme(Tur.AH, "x"));
+        g.aramaBitti(Tur.AH, "x", new Fiyatlar.Kayit(9, 2000, 0), 2000); esit(9.0, g.bul(Tur.AH, "x", 2000).birim()); esit(2000L, g.gorulme(Tur.AH, "x"));
         g.aramaBitti(Tur.AH, "x", null, 3000); esit(null, g.bul(Tur.AH, "x", 3000)); esit(0L, g.gorulme(Tur.ORDER, "x"));
         esit(false, Fiyatlar.aramaVar(s)); ItemStack ara = new ItemStack(Items.OAK_SIGN); ara.set(DataComponents.CUSTOM_NAME, Component.literal("Arama: redstone")); s.set(47, ara); esit(true, Fiyatlar.aramaVar(s));
 
@@ -119,7 +131,8 @@ final class Deneme {
         // Menü yoldayken /tpa yazılırsa geç gelen /ah gizlenir, oyuncunun kendi /ah'ı ve başka liste gizlenmez
         for (String k : List.of("tpa biri", "ah", "ah sell 50", "siparis")) for (boolean yolda : new boolean[]{true, false}) {
             Tarayici.gec = null; Tarayici.tur = Tur.AH; Tarayici.yolda = yolda; Tarayici.komut(k); long s1 = System.currentTimeMillis();
-            esit(yolda && !k.equals("ah"), Tarayici.gecikti(Tur.AH, s1)); esit(false, Tarayici.gecikti(Tur.ORDER, s1)); esit(false, Tarayici.gecikti(null, s1)); esit(false, Tarayici.gecikti(Tur.AH, s1 + 5001));
+            esit(yolda && !k.equals("ah"), Tarayici.gecikti(ihale, s1)); esit(false, Tarayici.gecikti("\ue006Siparişler 1/9", s1)); esit(false, Tarayici.gecikti("Sandık", s1)); esit(false, Tarayici.gecikti(ihale, s1 + 5001));
+            esit(false, Tarayici.gecikti("\ue006İhale Onay", s1)); // oyuncunun kendi satış onayı
         }
         Tarayici.gec = null;
         // Adı "ihale" olan gerçek sandık gizlenmez; sağ tıklamanın hemen ardından gelse bile pazar menüsü gizlenir

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +21,11 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 final class Fiyatlar {
     enum Tur { AH, ORDER }
 
-    /** Adet başına fiyat ve en son görüldüğü an (ms). */
-    record Kayit(double birim, long t) {}
+    /** Adet başına fiyat, en son görüldüğü an (ms) ve siparişin daha kaç adet istediği (0: bilinmiyor ya da ihale). */
+    record Kayit(double birim, long t, int kalan) {
+        /** Bu fiyat yığının kaç adedi için geçerli? */
+        int gecerli(int adet) { return kalan > 0 ? Math.min(adet, kalan) : adet; }
+    }
 
     /** Bu süreden uzun zamandır görülmeyen iyi fiyat, daha kötü ama yeni bir fiyata yerini bırakır. */
     static final long ESKI = 15 * 60_000L;
@@ -43,9 +47,10 @@ final class Fiyatlar {
     }
 
     /** İhalede en ucuzu, siparişte en pahalıyı tutar. */
-    void gor(Tur tur, String anahtar, double birim, long simdi) {
-        kayit.get(tur).merge(anahtar, new Kayit(birim, simdi), (eski, yeni) -> {
-            boolean iyi = tur == Tur.AH ? birim <= eski.birim : birim >= eski.birim;
+    void gor(Tur tur, String anahtar, double birim, int kalan, long simdi) {
+        kayit.get(tur).merge(anahtar, new Kayit(birim, simdi, kalan), (eski, yeni) -> {
+            // shortcut: aynı fiyatlı siparişlerin en büyüğü tutulur, adetleri toplanmaz; toplamak gerekirse siparişleri tek tek sakla
+            boolean iyi = tur == Tur.AH ? birim <= eski.birim : birim > eski.birim || birim == eski.birim && kalan >= eski.kalan;
             return iyi || simdi - eski.t > ESKI ? yeni : eski;
         });
     }
@@ -112,7 +117,28 @@ final class Fiyatlar {
         return tur == Tur.AH ? d / Math.max(1, adet) : d;
     }
 
+    private static final Pattern TESLIM = Pattern.compile("teslim edilen: (\\d[\\d.,]*)([kmb])?/(\\d[\\d.,]*)([kmb])?");
+
+    /** Siparişin daha kaç adet istediği: "Teslim edilen: 733/3,000" → 2267. Dolduysa -1, yazmıyorsa 0. */
+    static int kalan(List<String> yazi) {
+        for (String s : yazi) {
+            Matcher m = TESLIM.matcher(sade(s));
+            if (!m.find()) continue;
+            double k = sayi(m.group(3), m.group(4)) - sayi(m.group(1), m.group(2));
+            return k > 0 ? (int) k : -1;
+        }
+        return 0;
+    }
+
     // ---- Menü ----
+
+    /** Mod yalnızca TeSMP'de çalışır: tesmp.net ve alt alan adları. "tesmp.net.baska.com" ve "not-tesmp.net" değil. */
+    static boolean tesmp(String adres) {
+        return ServerAddress.parseString(adres).getHost().toLowerCase(Locale.ROOT).matches("(.+\\.)?tesmp\\.net\\.?");
+    }
+
+    /** Pazar başlıklarında, oyuncunun örste yazamayacağı menü simgeleri vardır. */
+    static boolean simgeli(String baslik) { return baslik.codePoints().anyMatch(c -> Character.getType(c) == Character.PRIVATE_USE); }
 
     /** Depo, kendi ilanların, sipariş verme adımları gibi pazar listesi olmayan sayfalar. */
     private static final Pattern LISTE_DEGIL = Pattern.compile("depo|ilanlarim|siparislerim|gecmis|onay|yeni|olustur|\\bver\\b|\\bsec|miktar|adet|teslim|\\bsat\\b|iptal");
@@ -215,7 +241,8 @@ final class Fiyatlar {
         double d = birim(tur, yazi(e), e.getCount());
         if (Double.isNaN(d)) return false;
         String a = anahtar(e);
-        if (a != null && !e.isDamaged()) gor(tur, a, d, simdi); // yıpranmış alet sağlamının fiyatını düşürmesin
+        int kalan = tur == Tur.ORDER ? kalan(yazi(e)) : 0;
+        if (a != null && !e.isDamaged() && kalan >= 0) gor(tur, a, d, kalan, simdi); // yıpranmış alet sağlamının fiyatını düşürmesin
         return true;
     }
 

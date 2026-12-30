@@ -47,8 +47,6 @@ public final class TesmpFiyat implements ClientModInitializer {
 
     private Screen ekran;           // en son bakılan menü
     private Tur tur;                // o menünün listesi
-    private Tur komutTuru;          // en son yazılan komutun açacağı liste
-    private long komutZamani;
     private boolean degisti, dokuldu;
     private int tik;
 
@@ -64,7 +62,7 @@ public final class TesmpFiyat implements ClientModInitializer {
             if (acik) Tarayici.tik(mc, fiyatlar);
             bak(mc);
         });
-        ClientSendMessageEvents.COMMAND.register(k -> { komutTuru = Fiyatlar.komuttan(k); komutZamani = System.currentTimeMillis(); Tarayici.komut(k); });
+        ClientSendMessageEvents.COMMAND.register(Tarayici::komut);
         UseBlockCallback.EVENT.register((o, d, el, yer) -> { if (d.isClientSide()) Tarayici.kullandi(); return InteractionResult.PASS; });
         UseEntityCallback.EVENT.register((o, d, el, v, yer) -> { if (d.isClientSide()) Tarayici.kullandi(); return InteractionResult.PASS; });
         ItemTooltipCallback.EVENT.register((e, ctx, bayrak, satirlar) -> ekle(e, satirlar));
@@ -80,7 +78,7 @@ public final class TesmpFiyat implements ClientModInitializer {
 
     static boolean tesmp() {
         var s = Minecraft.getInstance().getCurrentServer();
-        return s != null && s.ip.toLowerCase(java.util.Locale.ROOT).contains("tesmp.net");
+        return s != null && Fiyatlar.tesmp(s.ip);
     }
 
     // ---- Menüden okuma ----
@@ -94,10 +92,8 @@ public final class TesmpFiyat implements ClientModInitializer {
         long simdi = System.currentTimeMillis();
         if (s != ekran) {
             String baslik = s.getTitle().getString();
-            Tur t = Fiyatlar.basliktan(baslik);
-            // Başlık söylemiyorsa: az önce yazılan komut, o da yoksa bir önceki sayfanın listesi (sayfa çevirme, arama)
-            if (t == null) t = simdi - komutZamani < 5000 ? komutTuru : tur;
-            ekran = s; tur = t; dokuldu = false;
+            // Yalnızca başlığa güvenilir: komuta ya da önceki menüye bakılırsa market ve sandık da pazar sanılır
+            ekran = s; tur = Fiyatlar.simgeli(baslik) ? Fiyatlar.basliktan(baslik) : null; dokuldu = false;
         }
         if (tur == null) return;
 
@@ -136,12 +132,12 @@ public final class TesmpFiyat implements ClientModInitializer {
         satirlar.add(yer + 1, satir("ᴏʀᴅᴇʀ ᴇɴ ᴘᴀʜᴀʟɪ: ", fiyatlar.gorulme(Tur.ORDER, a) > 0, order, e.getCount(), simdi));
     }
 
-    /** DEĞER satırı gibi yığının toplamını yazar, yanına adet fiyatını koyar. */
+    /** DEĞER satırı gibi yığının toplamını yazar, yanına adet fiyatını koyar. Sipariş yığından azını istiyorsa yalnızca o kadarını sayar. */
     private static Component satir(String ad, boolean arandi, Kayit k, int adet, long simdi) {
         var c = Component.literal(ad).withStyle(ChatFormatting.WHITE);
         if (k == null) return c.append(Component.literal(arandi ? "yok" : "sırada").withStyle(ChatFormatting.GRAY));
-        c.append(Component.literal(Fiyatlar.yaz(k.birim() * adet)).withStyle(ChatFormatting.GREEN));
-        if (adet > 1) c.append(Component.literal(" (tanesi " + Fiyatlar.yaz(k.birim()) + ")").withStyle(ChatFormatting.GRAY));
+        c.append(Component.literal(Fiyatlar.yaz(k.birim() * k.gecerli(adet))).withStyle(ChatFormatting.GREEN));
+        if (adet > 1) c.append(Component.literal(" (" + (k.gecerli(adet) < adet ? k.gecerli(adet) + " adet, " : "") + "tanesi " + Fiyatlar.yaz(k.birim()) + ")").withStyle(ChatFormatting.GRAY));
         return c.append(Component.literal(" " + Fiyatlar.yas(simdi - k.t())).withStyle(ChatFormatting.DARK_GRAY));
     }
 

@@ -234,11 +234,14 @@ public final class Tarayici {
     }
 
     /** Tarama yarıda kesildi ama istediği menü yeni mi geliyor? */
-    static boolean gecikti(Tur t, long simdi) { return tur == null && t != null && t == gec && simdi < gecSon; }
+    static boolean gecikti(String baslik, long simdi) {
+        // Satış onayı gibi liste olmayan ekranı tarama istememiştir, oyuncununkidir
+        return tur == null && gec != null && Fiyatlar.basliktan(baslik) == gec && simdi < gecSon && !Fiyatlar.listeDegil(baslik);
+    }
 
-    /** Adı "ihale" olan gerçek sandık mı? Pazar başlığında örste yazılamayan menü simgeleri vardır. Sunucu onları kaldırırsa tarama yine çalışsın diye yeni tıklama da aranır. */
+    /** Adı "ihale" olan gerçek sandık mı? Sunucu başlıktaki menü simgelerini kaldırırsa tarama yine çalışsın diye yeni tıklama da aranır. */
     static boolean kendiSandigi(String baslik, long simdi) {
-        return simdi < kullandi + CEVAP && baslik.codePoints().noneMatch(c -> Character.getType(c) == Character.PRIVATE_USE);
+        return simdi < kullandi + CEVAP && !Fiyatlar.simgeli(baslik);
     }
 
     /** Sunucu menü açınca mixin sorar: bu, taramanın istediği menüyse ekrana verilmez. */
@@ -247,7 +250,7 @@ public final class Tarayici {
         Tur t = Fiyatlar.basliktan(yeniBaslik);
         long simdi = System.currentTimeMillis();
         if (kendiSandigi(yeniBaslik, simdi)) return false;
-        boolean gecikti = gecikti(t, simdi);
+        boolean gecikti = gecikti(yeniBaslik, simdi);
         if (!gecikti && (tur == null || t != tur)) return false;
         // Sunucu bu menüyü açarken oyuncunun sandığını kapattı: ekranda kalırsa içine eşya konmaz
         var onceki = mc.player.containerMenu;

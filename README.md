@@ -8,6 +8,8 @@ AH EN UCUZ: 96$ (tanesi 1.5$) 3 dk önce
 ORDER EN PAHALI: 64$ (tanesi 1$) şimdi
 ```
 
+Sipariş elindeki yığından azını istiyorsa tutar yalnızca istediği kadarı için yazılır: `108K$ (3 adet, tanesi 36K$)`.
+
 Fiyatları `/ah` ve `/siparis` menülerinden arka planda, ekran açmadan kendisi okur:
 
 | Ne | Sıklık |
