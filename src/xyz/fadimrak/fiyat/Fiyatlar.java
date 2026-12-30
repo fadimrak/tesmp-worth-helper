@@ -90,7 +90,7 @@ final class Fiyatlar {
         Matcher m = PARA.matcher(satir);
         while (m.find()) if (m.group(1) != null || m.group(4) != null) {
             double d = sayi(m.group(2), m.group(3));
-            if (d > 0 && !(en <= d)) en = d;
+            if (d > 0 && Double.isFinite(d) && !(en <= d)) en = d; // sonsuz fiyat dosyaya yazılırken oyunu çökertir
         }
         return en;
     }
@@ -137,7 +137,7 @@ final class Fiyatlar {
         return switch (p[0]) { case "ah", "ihale" -> Tur.AH; case "order", "orders", "siparis" -> Tur.ORDER; default -> null; };
     }
 
-    private static final Pattern SAYFA = Pattern.compile("(\\d+)/\\d+");
+    private static final Pattern SAYFA = Pattern.compile("(\\d{1,6})/\\d+");
 
     private static int dugme(List<ItemStack> esyalar, String ad) {
         for (int i = Math.max(0, esyalar.size() - 9); i < esyalar.size(); i++) // düğmeler son sırada, ilanlara asla tıklanmaz
@@ -198,12 +198,14 @@ final class Fiyatlar {
         if (fisek != null) b.append('|').append(fisek);
         var harita = e.get(DataComponents.MAP_ID);
         if (harita != null) b.append('|').append(harita);
+        var sise = e.get(DataComponents.OMINOUS_BOTTLE_AMPLIFIER);
+        if (sise != null) b.append('|').append(sise.value());
         // Spawner ve kafaların türü, Shard kazması gibi sunucu eşyalarının kendisi yalnızca addan belli olur.
         // Örste verilen ad (biçimsiz) ve menünün "Elmas x64" gibi yazdığı ad aynı eşyadır, anahtara girmez.
         var ad = e.get(DataComponents.CUSTOM_NAME);
         String asil = sade(e.getItemName().getString()), gorunen = sade(e.getHoverName().getString()).replaceFirst(" x[\\d.,]+$", ""); // siparişte "Kırılmazlık III x7"
         boolean addanBelli = e.is(Items.SPAWNER) || e.is(Items.PLAYER_HEAD);
-        boolean sunucuAdi = ad != null && !e.is(Items.ENCHANTED_BOOK) && !gorunen.contains(asil) && (!ad.getStyle().isEmpty() || !ad.getSiblings().isEmpty());
+        boolean sunucuAdi = ad != null && !e.is(Items.ENCHANTED_BOOK) && !gorunen.equals(asil) && (!ad.getStyle().isEmpty() || !ad.getSiblings().isEmpty());
         if (addanBelli || sunucuAdi) b.append('|').append(gorunen);
         return b.toString();
     }

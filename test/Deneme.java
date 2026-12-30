@@ -46,6 +46,7 @@ final class Deneme {
         esit(1500.0, Fiyatlar.birim(Tur.AH, List.of("Fiyat: 1.5K$"), 1));
         esit(90.0, Fiyatlar.birim(Tur.ORDER, List.of("Toplam: 9K$", "Teslim: 10/100", "Fiyat: 90$"), 64));
         esit(90.0, Fiyatlar.birim(Tur.ORDER, List.of("Ödenen: 5$", "Adet fiyatı: $90"), 1));
+        esit(Double.NaN, Fiyatlar.birim(Tur.AH, List.of("Fiyat: " + "9".repeat(400) + "$"), 1)); // sonsuz
         esit(Double.NaN, Fiyatlar.birim(Tur.AH, List.of("ᴅᴇɢᴇʀ: ~32$", "Sayfa 1/8", "Adet: 64"), 64));
 
         esit(Tur.AH, Fiyatlar.basliktan("\ue006İhale Evi")); esit(Tur.ORDER, Fiyatlar.basliktan("Siparişler")); esit(null, Fiyatlar.basliktan("Sandık"));
@@ -78,6 +79,7 @@ final class Deneme {
         ItemStack ileri = esya(Items.ARROW, 1, "Sayfa 2/84"), geri = esya(Items.ARROW, 1, "Sayfa 83/84"), kat = esya(Items.CHEST, 1, "» Tümü", "  Bloklar");
         ileri.set(DataComponents.CUSTOM_NAME, Component.literal("Sonraki sayfa")); geri.set(DataComponents.CUSTOM_NAME, Component.literal("Önceki sayfa")); kat.set(DataComponents.CUSTOM_NAME, Component.literal("Kategori"));
         s.set(3, ileri); esit(-1, Fiyatlar.sonrakiYeri(s)); esit(1, Fiyatlar.sayfa(s));
+        ItemStack dev = esya(Items.ARROW, 1, "Sayfa 99999999999/2"); dev.set(DataComponents.CUSTOM_NAME, Component.literal("Sonraki sayfa")); s.set(52, dev); Fiyatlar.sayfa(s); // çökmemesi yeter
         s.set(52, ileri); esit(52, Fiyatlar.sonrakiYeri(s)); esit(1, Fiyatlar.sayfa(s));
         ItemStack sahte = esya(Items.ARROW, 1, "Fiyat: 5$"); sahte.set(DataComponents.CUSTOM_NAME, Component.literal("Sonraki sayfa"));
         s.set(52, sahte); esit(-1, Fiyatlar.sonrakiYeri(s));
@@ -120,6 +122,9 @@ final class Deneme {
             esit(yolda && !k.equals("ah"), Tarayici.gecikti(Tur.AH, s1)); esit(false, Tarayici.gecikti(Tur.ORDER, s1)); esit(false, Tarayici.gecikti(null, s1)); esit(false, Tarayici.gecikti(Tur.AH, s1 + 5001));
         }
         Tarayici.gec = null;
+        // Adı "ihale" olan gerçek sandık gizlenmez; sağ tıklamanın hemen ardından gelse bile pazar menüsü gizlenir
+        long s2 = System.currentTimeMillis(); esit(false, Tarayici.kendiSandigi("İhale", s2 + 60_000)); Tarayici.kullandi();
+        esit(true, Tarayici.kendiSandigi("İhale", s2)); esit(true, Tarayici.kendiSandigi("Sipariş sandığı", s2)); esit(false, Tarayici.kendiSandigi(ihale, s2));
         esit("Ateş Kılıcı", Fiyatlar.ad("§x§f§fAteş§r Kılıcı \uf808§")); esit("Rüzgâr Patlaması", Fiyatlar.ad("Rüzgâr Patlaması")); esit("", Fiyatlar.ad("§c\ue006"));
         var yer = new net.minecraft.world.phys.Vec3(-10.5, 64, 7.5);
         esit(true, Tarayici.bloktan(-12.5, 64.5, 7.5, yer)); esit(true, Tarayici.bloktan(-12, 64.5, 7.5, yer)); // tek, çift sandık
@@ -144,6 +149,8 @@ final class Deneme {
         ItemStack ors = new ItemStack(Items.DIAMOND); ors.set(DataComponents.CUSTOM_NAME, Component.literal("canım elmasım")); esit("diamond", Fiyatlar.anahtar(ors));
         ItemStack menu = new ItemStack(Items.DIAMOND); menu.set(DataComponents.CUSTOM_NAME, Component.literal(menu.getItemName().getString() + " x64").withStyle(ChatFormatting.AQUA)); esit("diamond", Fiyatlar.anahtar(menu));
         ItemStack shard = new ItemStack(Items.DIAMOND_PICKAXE); shard.set(DataComponents.CUSTOM_NAME, Component.literal("Shard Kazması").withStyle(ChatFormatting.GOLD)); esit("diamond_pickaxe|shard kazmasi", Fiyatlar.anahtar(shard));
+        ItemStack shard2 = new ItemStack(Items.DIAMOND_PICKAXE); shard2.set(DataComponents.CUSTOM_NAME, Component.literal("Shard " + shard2.getItemName().getString()).withStyle(ChatFormatting.GOLD)); esit(false, "diamond_pickaxe".equals(Fiyatlar.anahtar(shard2))); // adı düz kazmanınkini içeriyor
+        ItemStack sise = new ItemStack(Items.OMINOUS_BOTTLE), sise5 = sise.copy(); sise5.set(DataComponents.OMINOUS_BOTTLE_AMPLIFIER, new OminousBottleAmplifier(4)); esit("ominous_bottle|0", Fiyatlar.anahtar(sise)); esit("ominous_bottle|4", Fiyatlar.anahtar(sise5));
         ItemStack kutu = new ItemStack(Items.SHULKER_BOX); esit("shulker_box", Fiyatlar.anahtar(kutu));
         kutu.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND)))); esit(null, Fiyatlar.anahtar(kutu));
 
